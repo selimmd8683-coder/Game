@@ -1,0 +1,365 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bangladesh Bus Simulator 3D</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial;color:white}
+#game{position:fixed;inset:0}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+.panel{background:#101923cc;padding:12px 16px;border-radius:12px}
+#speed{font-size:27px;font-weight:bold;color:#ffe16b}
+#brand{font-size:17px;font-weight:bold}
+#controls{position:fixed;bottom:25px;left:0;right:0;display:flex;justify-content:space-between;padding:0 22px;align-items:end}
+.group{display:flex;gap:12px}
+button{border:0;border-radius:50%;width:67px;height:67px;background:#172b40dd;color:white;font-size:23px;font-weight:bold;touch-action:none;box-shadow:0 3px 12px #0007}
+button:active{background:#e9a629}
+.pedal{width:75px;height:75px;background:#164f42dd;font-size:14px}
+#brake{background:#9b2929dd}
+#message{position:fixed;top:85px;left:50%;transform:translateX(-50%);background:#101923bb;padding:7px 13px;border-radius:8px;font-size:12px;white-space:nowrap}
+</style>
+</head>
+
+<body>
+<div id="game"></div>
+
+<div id="hud">
+ <div class="panel">
+  <div id="brand">🇧🇩 MY BUS COMPANY</div>
+  <small>Bangladesh Highway</small>
+ </div>
+ <div class="panel">
+  <div id="speed">0 km/h</div>
+  <small>Speedometer</small>
+ </div>
+</div>
+
+<div id="message">DHAKA → MAWA HIGHWAY</div>
+
+<div id="controls">
+ <div class="group">
+  <button id="left">◀</button>
+  <button id="right">▶</button>
+ </div>
+ <div class="group">
+  <button class="pedal" id="brake">BRAKE</button>
+  <button class="pedal" id="gas">GAS ▲</button>
+ </div>
+</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb,80,300);
+
+const camera = new THREE.PerspectiveCamera(
+65,innerWidth/innerHeight,0.1,1000
+);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.getElementById('game').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x536b42,2));
+
+const sun = new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(-30,60,20);
+sun.castShadow=true;
+scene.add(sun);
+
+// Materials
+const green = new THREE.MeshStandardMaterial({color:0x398c42});
+const asphalt = new THREE.MeshStandardMaterial({color:0x34383c});
+const white = new THREE.MeshStandardMaterial({color:0xffffff});
+const yellow = new THREE.MeshStandardMaterial({color:0xffd21c});
+const black = new THREE.MeshStandardMaterial({color:0x17191b});
+const glass = new THREE.MeshStandardMaterial({
+ color:0x75c9e9,metalness:0.3,roughness:0.15
+});
+
+// Ground
+const ground = new THREE.Mesh(
+ new THREE.PlaneGeometry(1000,1500),
+ green
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-0.15;
+scene.add(ground);
+
+// Road
+const road = new THREE.Mesh(
+ new THREE.PlaneGeometry(18,1500),
+ asphalt
+);
+road.rotation.x=-Math.PI/2;
+road.position.y=0;
+scene.add(road);
+
+// Road borders and lane lines
+for(let x of [-9,9]){
+ const line=new THREE.Mesh(
+ new THREE.BoxGeometry(.25,.04,1500),white
+ );
+ line.position.set(x,.04,0);
+ scene.add(line);
+}
+
+for(let z=-740;z<750;z+=18){
+ const line=new THREE.Mesh(
+ new THREE.BoxGeometry(.16,.04,8),yellow
+ );
+ line.position.set(0,.04,z);
+ scene.add(line);
+}
+
+// Trees
+function makeTree(x,z){
+ const tree=new THREE.Group();
+ const trunk=new THREE.Mesh(
+ new THREE.CylinderGeometry(.22,.32,2,7),
+ new THREE.MeshStandardMaterial({color:0x76502c})
+ );
+ trunk.position.y=1;
+ tree.add(trunk);
+
+ const leaves=new THREE.Mesh(
+ new THREE.SphereGeometry(1.5,8,7),
+ new THREE.MeshStandardMaterial({color:0x17672c})
+ );
+ leaves.position.y=3;
+ tree.add(leaves);
+ tree.position.set(x,0,z);
+ scene.add(tree);
+}
+
+for(let z=-720;z<740;z+=18){
+ makeTree(-15-Math.random()*5,z);
+ makeTree(15+Math.random()*5,z-8);
+}
+
+// Roadside buildings
+for(let z=-650;z<650;z+=65){
+ for(let x of [-30,30]){
+  const h=10+Math.random()*22;
+  const building=new THREE.Mesh(
+   new THREE.BoxGeometry(9,h,12),
+   new THREE.MeshStandardMaterial({
+    color:new THREE.Color().setHSL(.1+Math.random()*.1,.3,.4)
+   })
+  );
+  building.position.set(x,h/2,z);
+  scene.add(building);
+ }
+}
+
+// Simple Padma bridge pylons
+for(let z=-550;z<600;z+=180){
+ const pylon=new THREE.Mesh(
+  new THREE.BoxGeometry(1.3,27,1.3),
+  new THREE.MeshStandardMaterial({color:0xe4e1d6})
+ );
+ pylon.position.set(0,13.5,z);
+ scene.add(pylon);
+
+ for(let x of [-1,1]){
+  const cable=new THREE.Mesh(
+   new THREE.BoxGeometry(.12,17,.12),
+   white
+  );
+  cable.position.set(x*5,8,z);
+  scene.add(cable);
+ }
+}
+
+// BUS MODEL
+const bus=new THREE.Group();
+
+// Main body
+const body=new THREE.Mesh(
+ new THREE.BoxGeometry(2.8,1.7,8),
+ new THREE.MeshStandardMaterial({
+  color:0x087cba,metalness:.35,roughness:.3
+ })
+);
+body.position.y=1.75;
+bus.add(body);
+
+// Upper cabin
+const cabin=new THREE.Mesh(
+ new THREE.BoxGeometry(2.65,1.15,3.4),
+ new THREE.MeshStandardMaterial({
+  color:0x087cba,metalness:.3
+ })
+);
+cabin.position.set(0,3.1,-1.1);
+bus.add(cabin);
+
+// Windows
+const frontGlass=new THREE.Mesh(
+ new THREE.BoxGeometry(2.35,.8,.08),glass
+);
+frontGlass.position.set(0,3.1,-2.84);
+bus.add(frontGlass);
+
+const backGlass=new THREE.Mesh(
+ new THREE.BoxGeometry(2.3,.7,.08),glass
+);
+backGlass.position.set(0,3.1,2.87);
+bus.add(backGlass);
+
+// Side windows
+for(let side of [-1,1]){
+ for(let z of [-2,0,2]){
+  const w=new THREE.Mesh(
+   new THREE.BoxGeometry(.05,.75,1.45),glass
+  );
+  w.position.set(side*1.41,3.05,z);
+  bus.add(w);
+ }
+}
+
+// Front lights
+for(let x of [-.95,.95]){
+ const light=new THREE.Mesh(
+  new THREE.BoxGeometry(.45,.22,.08),
+  new THREE.MeshStandardMaterial({
+   color:0xffffff,emissive:0xffffcc,emissiveIntensity:1
+  })
+ );
+ light.position.set(x,1.65,-4.05);
+ bus.add(light);
+}
+
+// Wheels
+const wheels=[];
+for(let x of [-1.5,1.5]){
+ for(let z of [-2.7,2.7]){
+  const wheel=new THREE.Mesh(
+   new THREE.CylinderGeometry(.62,.62,.35,20),
+   black
+  );
+  wheel.rotation.z=Math.PI/2;
+  wheel.position.set(x,.65,z);
+  bus.add(wheel);
+  wheels.push(wheel);
+ }
+}
+
+// Bumper
+const bumper=new THREE.Mesh(
+ new THREE.BoxGeometry(2.9,.22,.2),
+ white
+);
+bumper.position.set(0,1,-4.05);
+bus.add(bumper);
+
+bus.position.set(0,0,0);
+scene.add(bus);
+
+// Driving variables
+let speed=0;
+let steering=0;
+let gas=false;
+let brake=false;
+let left=false;
+let right=false;
+let distance=0;
+
+function hold(id,callback){
+ const el=document.getElementById(id);
+ el.addEventListener('pointerdown',e=>{
+  e.preventDefault();callback(true);
+ });
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>{
+  el.addEventListener(ev,()=>callback(false));
+ });
+}
+hold('gas',v=>gas=v);
+hold('brake',v=>brake=v);
+hold('left',v=>left=v);
+hold('right',v=>right=v);
+
+// Keyboard
+addEventListener('keydown',e=>{
+ if(e.key==='ArrowUp'||e.key==='w')gas=true;
+ if(e.key==='ArrowDown'||e.key==='s')brake=true;
+ if(e.key==='ArrowLeft'||e.key==='a')left=true;
+ if(e.key==='ArrowRight'||e.key==='d')right=true;
+});
+addEventListener('keyup',e=>{
+ if(e.key==='ArrowUp'||e.key==='w')gas=false;
+ if(e.key==='ArrowDown'||e.key==='s')brake=false;
+ if(e.key==='ArrowLeft'||e.key==='a')left=false;
+ if(e.key==='ArrowRight'||e.key==='d')right=false;
+});
+
+// Camera
+camera.position.set(0,6,12);
+camera.lookAt(bus.position);
+
+// Animation
+const clock=new THREE.Clock();
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+
+ if(gas) speed+=15*dt;
+ else speed-=5*dt;
+
+ if(brake) speed-=25*dt;
+ speed=THREE.MathUtils.clamp(speed,0,100);
+
+ if(left) steering=1;
+ else if(right) steering=-1;
+ else steering*=.90;
+
+ bus.position.x+=steering*speed*.018*dt*10;
+ bus.position.x=THREE.MathUtils.clamp(bus.position.x,-7,7);
+
+ // Bus moves forward
+ bus.position.z-=speed*.12*dt;
+ distance+=speed*.12*dt;
+
+ // Wheel rotation
+ wheels.forEach(w=>w.rotation.x-=speed*.025*dt);
+
+ // Follow camera
+ const target=new THREE.Vector3(
+  bus.position.x,
+  5,
+  bus.position.z+11
+ );
+ camera.position.lerp(target,4*dt);
+ camera.lookAt(
+  bus.position.x,
+  2,
+  bus.position.z-4
+ );
+
+ document.getElementById('speed').textContent=
+ Math.round(speed)+' km/h';
+
+ renderer.render(scene,camera);
+}
+
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
